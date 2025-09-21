@@ -3,9 +3,33 @@ const path = require("path");
 const bcrypt = require("bcryptjs");
 
 // Initialize SQLite database
+// Use Electron's userData path in production, __dirname in dev
+let dbPath;
+try {
+  // If running in Electron, use app.getPath('userData')
+  const electron = require("electron");
+  const isProd =
+    process.mainModule &&
+    process.mainModule.filename &&
+    process.mainModule.filename.indexOf("app.asar") !== -1;
+  if (electron.app && isProd) {
+    dbPath = path.join(electron.app.getPath("userData"), "pos_database.sqlite");
+  } else if (electron.remote && electron.remote.app && isProd) {
+    dbPath = path.join(
+      electron.remote.app.getPath("userData"),
+      "pos_database.sqlite"
+    );
+  } else {
+    dbPath = path.join(__dirname, "pos_database.sqlite");
+  }
+} catch (e) {
+  // Fallback for non-Electron or errors
+  dbPath = path.join(__dirname, "pos_database.sqlite");
+}
+
 const sequelize = new Sequelize({
   dialect: "sqlite",
-  storage: path.join(__dirname, "pos_database.sqlite"),
+  storage: dbPath,
   logging: false,
 });
 
