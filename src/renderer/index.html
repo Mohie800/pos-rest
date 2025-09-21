@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نظام نقاط البيع بيريست</title>
+    <style>
+      * {
+        font-family: "Tajawal", sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        direction: rtl;
+        text-align: right;
+        /* Force scrollbar to always be visible to prevent layout shift */
+        overflow-y: scroll;
+      }
+
+      /* Ensure consistent scrollbar styling across browsers */
+      html {
+        overflow-y: scroll;
+      }
+
+      /* Custom scrollbar styling for WebKit browsers (Chrome, Safari, Edge) */
+      ::-webkit-scrollbar {
+        width: 12px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #c1c1c1;
+        border-radius: 6px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: #a8a8a8;
+      }
+      input::-webkit-outer-spin-button,
+      input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/main.jsx"></script>
+  </body>
+</html>
