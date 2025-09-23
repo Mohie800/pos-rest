@@ -5,7 +5,10 @@ const {
   Item,
   User,
   Category,
+  Setting,
+  sequelize,
 } = require("../../database/models");
+const { Op } = require("sequelize");
 
 const router = express.Router();
 
@@ -69,98 +72,209 @@ router.get("/:id", async (req, res) => {
 
 // Create new order
 router.post("/", async (req, res) => {
-  try {
-    const { totalAmount, paymentMethod, userId, items } = req.body;
+  const { totalAmount, paymentMethod, userId, items } = req.body;
 
-    if (!totalAmount || totalAmount <= 0) {
-      return res.status(400).json({ error: "Valid total amount is required" });
-    }
+  if (!totalAmount || totalAmount <= 0) {
+    return res.status(400).json({ error: "Valid total amount is required" });
+  }
 
-    if (!paymentMethod || !["cash", "bank"].includes(paymentMethod)) {
-      return res
-        .status(400)
-        .json({ error: "Valid payment method is required" });
-    }
+  if (!paymentMethod || !["cash", "bank"].includes(paymentMethod)) {
+    return res.status(400).json({ error: "Valid payment method is required" });
+  }
 
-    if (!userId) {
-      return res.status(400).json({ error: "User ID is required" });
-    }
+  if (!userId) {
+    return res.status(400).json({ error: "User ID is required" });
+  }
 
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: "Order items are required" });
-    }
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: "Order items are required" });
+  }
 
-    // Verify user exists
-    const user = await User.findByPk(userId);
-    if (!user) {
-      return res.status(400).json({ error: "User not found" });
-    }
+  // Verify user exists
+  const user = await User.findByPk(userId);
+  if (!user) {
+    return res.status(400).json({ error: "User not found" });
+  }
 
-    // Generate order number
-    const orderCount = await Order.count();
-    const orderNumber = `ORD-${new Date().getFullYear()}-${String(
-      orderCount + 1
-    ).padStart(6, "0")}`;
+  const year = new Date().getFullYear();
+  const sequenceKey = `order_sequence_${year}`;
 
-    // Create the order
-    const order = await Order.create({
-      orderNumber,
-      totalAmount,
-      paymentMethod,
-      userId,
-    });
+  // We'll retry a few times in case of race conditions on unique orderNumber
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const result = await sequelize.transaction(async (t) => {
+        // Obtain or initialize yearly sequence
+        const [seqSetting] = await Setting.findOrCreate({
+          where: { key: sequenceKey },
+          defaults: { value: "0" },
+          transaction: t,
+        });
+        const nextSeq = parseInt(seqSetting.value, 10) + 1;
+        await seqSetting.update({ value: String(nextSeq) }, { transaction: t });
+        const orderNumber = `ORD-${year}-${String(nextSeq).padStart(6, "0")}`;
 
-    // Create order items
-    const orderItems = [];
-    for (const item of items) {
-      if (
-        !item.itemId ||
-        !item.quantity ||
-        !item.unitPrice ||
-        !item.totalPrice
-      ) {
-        throw new Error("Invalid item data");
-      }
+        // Create order
+        const order = await Order.create(
+          {
+            orderNumber,
+            totalAmount,
+            paymentMethod,
+            userId,
+          },
+          { transaction: t }
+        );
 
-      // Verify item exists
-      const itemExists = await Item.findByPk(item.itemId);
-      if (!itemExists) {
-        throw new Error(`Item with ID ${item.itemId} not found`);
-      }
+        // Validate & create items
+        for (const item of items) {
+          if (
+            !item.itemId ||
+            !item.quantity ||
+            !item.unitPrice ||
+            !item.totalPrice
+          ) {
+            throw new Error("Invalid item data");
+          }
+          const itemExists = await Item.findByPk(item.itemId, {
+            transaction: t,
+          });
+          if (!itemExists) {
+            throw new Error(`Item with ID ${item.itemId} not found`);
+          }
+          await OrderItem.create(
+            {
+              orderId: order.id,
+              itemId: item.itemId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              totalPrice: item.totalPrice,
+            },
+            { transaction: t }
+          );
+        }
 
-      const orderItem = await OrderItem.create({
-        orderId: order.id,
-        itemId: item.itemId,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        totalPrice: item.totalPrice,
+        return order.id;
       });
 
-      orderItems.push(orderItem);
+      // Fetch created order with associations outside the transaction
+      const createdOrder = await Order.findByPk(result, {
+        include: [
+          { model: User, attributes: ["id", "username", "fullName"] },
+          {
+            model: OrderItem,
+            include: [
+              { model: Item, attributes: ["id", "nameAr", "nameEn", "price"] },
+            ],
+          },
+        ],
+      });
+
+      return res.status(201).json(createdOrder);
+    } catch (err) {
+      // If unique constraint violation, try fallback strategy: derive from last existing order
+      if (err && err.name === "SequelizeUniqueConstraintError") {
+        try {
+          // Find last order for this year
+          const lastOrder = await Order.findOne({
+            where: { orderNumber: { [Op.like]: `ORD-${year}-%` } },
+            order: [["createdAt", "DESC"]],
+          });
+          let lastSeq = 0;
+          if (lastOrder) {
+            const parts = lastOrder.orderNumber.split("-");
+            lastSeq = parseInt(parts[2], 10) || 0;
+          }
+          const nextSeq = lastSeq + 1;
+          const fallbackOrderNumber = `ORD-${year}-${String(nextSeq).padStart(
+            6,
+            "0"
+          )}`;
+
+          // Attempt creation with fallback number in a new transaction
+          const resultId = await sequelize.transaction(async (t) => {
+            // Update stored sequence if behind
+            const [seqSetting] = await Setting.findOrCreate({
+              where: { key: sequenceKey },
+              defaults: { value: String(nextSeq) },
+              transaction: t,
+            });
+            const currentVal = parseInt(seqSetting.value, 10) || 0;
+            if (currentVal < nextSeq) {
+              await seqSetting.update(
+                { value: String(nextSeq) },
+                { transaction: t }
+              );
+            }
+
+            const order = await Order.create(
+              {
+                orderNumber: fallbackOrderNumber,
+                totalAmount,
+                paymentMethod,
+                userId,
+              },
+              { transaction: t }
+            );
+
+            for (const item of items) {
+              if (
+                !item.itemId ||
+                !item.quantity ||
+                !item.unitPrice ||
+                !item.totalPrice
+              ) {
+                throw new Error("Invalid item data");
+              }
+              const itemExists = await Item.findByPk(item.itemId, {
+                transaction: t,
+              });
+              if (!itemExists) {
+                throw new Error(`Item with ID ${item.itemId} not found`);
+              }
+              await OrderItem.create(
+                {
+                  orderId: order.id,
+                  itemId: item.itemId,
+                  quantity: item.quantity,
+                  unitPrice: item.unitPrice,
+                  totalPrice: item.totalPrice,
+                },
+                { transaction: t }
+              );
+            }
+            return order.id;
+          });
+
+          const createdOrder = await Order.findByPk(resultId, {
+            include: [
+              { model: User, attributes: ["id", "username", "fullName"] },
+              {
+                model: OrderItem,
+                include: [
+                  {
+                    model: Item,
+                    attributes: ["id", "nameAr", "nameEn", "price"],
+                  },
+                ],
+              },
+            ],
+          });
+          return res.status(201).json(createdOrder);
+        } catch (fallbackErr) {
+          // If this was the last allowed attempt, report error
+          if (attempt === 2) {
+            return res
+              .status(500)
+              .json({
+                error: "Failed to generate unique order number (fallback)",
+              });
+          }
+          // Otherwise continue to next attempt
+          continue;
+        }
+      }
+      console.error("Error creating order:", err);
+      return res.status(500).json({ error: err.message });
     }
-
-    // Fetch the created order with all relations
-    const createdOrder = await Order.findByPk(order.id, {
-      include: [
-        {
-          model: User,
-          attributes: ["id", "username", "fullName"],
-        },
-        {
-          model: OrderItem,
-          include: [
-            {
-              model: Item,
-              attributes: ["id", "nameAr", "nameEn", "price"],
-            },
-          ],
-        },
-      ],
-    });
-
-    res.status(201).json(createdOrder);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
   }
 });
 

@@ -31,13 +31,17 @@ import {
   AccountCircle,
   Logout,
   NotificationsNone,
+  ChevronLeft,
+  ChevronRight,
 } from "@mui/icons-material";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Outlet } from "react-router-dom";
 
 const drawerWidth = 280;
+const collapsedDrawerWidth = 64;
 
 function MainLayout({ children, user, onLogout }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [drawerCollapsed, setDrawerCollapsed] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [restaurantName, setRestaurantName] = useState("مطعم الأصالة");
   const navigate = useNavigate();
@@ -64,6 +68,11 @@ function MainLayout({ children, user, onLogout }) {
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
+    setDrawerCollapsed(false); // Ensure drawer is expanded when opened on mobile
+  };
+
+  const handleDrawerCollapse = () => {
+    setDrawerCollapsed(!drawerCollapsed);
   };
 
   const handleProfileMenuOpen = (event) => {
@@ -136,72 +145,140 @@ function MainLayout({ children, user, onLogout }) {
 
   const isActive = (path) => location.pathname === path;
 
+  const currentDrawerWidth = drawerCollapsed
+    ? collapsedDrawerWidth
+    : drawerWidth;
+
   const drawer = (
     <div dir="rtl">
       <Toolbar>
         <Box sx={{ display: "flex", alignItems: "center", width: "100%" }}>
-          <Avatar sx={{ bgcolor: "primary.main", ml: 2 }}>
-            <Restaurant />
-          </Avatar>
-          <Box sx={{ ml: 2 }}>
-            <Typography variant="h6" noWrap>
-              {restaurantName}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              نظام بيريست لنقاط البيع
-            </Typography>
-          </Box>
+          {!drawerCollapsed && (
+            <>
+              <Avatar sx={{ bgcolor: "primary.main", ml: 2 }}>
+                <Restaurant />
+              </Avatar>
+              <Box sx={{ ml: 2 }}>
+                <Typography variant="h6" noWrap>
+                  {restaurantName}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  نظام بيريست لنقاط البيع
+                </Typography>
+              </Box>
+            </>
+          )}
+          {drawerCollapsed && (
+            <Box
+              sx={{ display: "flex", justifyContent: "center", width: "100%" }}
+            >
+              <Avatar sx={{ bgcolor: "primary.main" }}>
+                <Restaurant />
+              </Avatar>
+            </Box>
+          )}
         </Box>
       </Toolbar>
       <Divider />
+
+      {/* Collapse/Expand Button */}
+      <div
+        style={{
+          position: "relative",
+          height: 0,
+          overflow: "visible",
+          width: "100%",
+          marginBottom: "40px",
+          marginTop: "5px",
+        }}
+      >
+        <Box
+          sx={{
+            display: { sm: "flex", xs: "none" },
+            justifyContent: drawerCollapsed ? "center" : "flex-end",
+            p: 0,
+            position: "absolute",
+            top: 0,
+            // left: -30,
+            right: -17,
+            zIndex: 10,
+            backgroundColor: "#1976d2",
+            borderRadius: "50%",
+
+            // width: "35px",
+          }}
+        >
+          <IconButton
+            onClick={handleDrawerCollapse}
+            size="small"
+            sx={{ color: "white" }}
+          >
+            {!drawerCollapsed ? <ChevronRight /> : <ChevronLeft />}
+          </IconButton>
+        </Box>
+      </div>
+
       <List>
         {filteredMenuItems.map((item) => (
           <ListItem key={item.text} disablePadding>
-            <ListItemButton
-              selected={isActive(item.path)}
-              onClick={() => {
-                navigate(item.path);
-                setMobileOpen(false);
-              }}
-              sx={{
-                "&.Mui-selected": {
-                  backgroundColor: "primary.light",
-                  "&:hover": {
-                    backgroundColor: "primary.light",
-                  },
-                },
-              }}
-            >
-              <ListItemIcon
+            <Tooltip title={drawerCollapsed ? item.text : ""} placement="right">
+              <ListItemButton
+                selected={isActive(item.path)}
+                onClick={() => {
+                  navigate(item.path);
+                  setMobileOpen(false);
+                }}
                 sx={{
-                  color: isActive(item.path) ? "white" : "inherit",
+                  minHeight: 48,
+                  justifyContent: drawerCollapsed ? "center" : "initial",
+                  px: 2.5,
+                  "&.Mui-selected": {
+                    backgroundColor: "primary.light",
+                    "&:hover": {
+                      backgroundColor: "primary.light",
+                    },
+                  },
                 }}
               >
-                {item.icon}
-              </ListItemIcon>
-              <ListItemText
-                primary={item.text}
-                sx={{
-                  "& .MuiListItemText-primary": {
-                    fontWeight: isActive(item.path) ? "bold" : "normal",
+                <ListItemIcon
+                  sx={{
+                    minWidth: 0,
+                    mr: drawerCollapsed ? 0 : 3,
+                    justifyContent: "center",
                     color: isActive(item.path) ? "white" : "inherit",
-                  },
-                }}
-              />
-            </ListItemButton>
+                  }}
+                >
+                  {item.icon}
+                </ListItemIcon>
+                {!drawerCollapsed && (
+                  <ListItemText
+                    primary={item.text}
+                    sx={{
+                      "& .MuiListItemText-primary": {
+                        fontWeight: isActive(item.path) ? "bold" : "normal",
+                        color: isActive(item.path) ? "white" : "inherit",
+                      },
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
           </ListItem>
         ))}
       </List>
       <Divider />
-      <Box sx={{ p: 2, mt: "auto" }}>
-        <Typography variant="caption" color="text.secondary">
-          المستخدم: {user?.fullName}
-        </Typography>
-        <br />
-        <Typography variant="caption" color="text.secondary">
-          الدور: {user?.role === "admin" ? "مدير" : "كاشير"}
-        </Typography>
-      </Box>
+
+      {!drawerCollapsed && (
+        <Box sx={{ p: 2, mt: "auto" }}>
+          <Typography variant="caption" color="text.secondary">
+            المستخدم: {user?.fullName}
+          </Typography>
+          <br />
+          <Typography variant="caption" color="text.secondary">
+            الدور: {user?.role === "admin" ? "مدير" : "كاشير"}
+          </Typography>
+        </Box>
+      )}
     </div>
   );
 
@@ -210,7 +287,7 @@ function MainLayout({ children, user, onLogout }) {
       <AppBar
         position="fixed"
         sx={{
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
+          width: { sm: `calc(100% - ${currentDrawerWidth}px)` },
           zIndex: (theme) => theme.zIndex.drawer + 1,
         }}
         elevation={0}
@@ -225,7 +302,12 @@ function MainLayout({ children, user, onLogout }) {
           >
             <MenuIcon />
           </IconButton>
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+          <Typography
+            variant="h6"
+            noWrap
+            component="div"
+            sx={{ flexGrow: 1, pl: 2 }}
+          >
             {filteredMenuItems.find((item) => isActive(item.path))?.text ||
               "نظام نقاط البيع"}
           </Typography>
@@ -272,9 +354,10 @@ function MainLayout({ children, user, onLogout }) {
       <Box
         component="nav"
         sx={{
-          width: { sm: drawerWidth },
+          width: { sm: currentDrawerWidth },
           flexShrink: { sm: 0 },
           order: { sm: 2 }, // Place drawer after main content in RTL
+          overflow: "visible",
         }}
         aria-label="mailbox folders"
       >
@@ -290,6 +373,7 @@ function MainLayout({ children, user, onLogout }) {
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
               width: drawerWidth,
+              overflow: "visible",
             },
           }}
         >
@@ -301,7 +385,13 @@ function MainLayout({ children, user, onLogout }) {
             display: { xs: "none", sm: "block" },
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
-              width: `${drawerWidth}px`,
+              width: `${currentDrawerWidth}px`,
+              overflow: "visible",
+              transition: (theme) =>
+                theme.transitions.create("width", {
+                  easing: theme.transitions.easing.sharp,
+                  duration: theme.transitions.duration.enteringScreen,
+                }),
             },
           }}
           open
@@ -320,7 +410,9 @@ function MainLayout({ children, user, onLogout }) {
           direction: "rtl",
         }}
       >
-        <div dir="rtl">{children}</div>
+        <div dir="rtl">
+          <Outlet />
+        </div>
       </Box>
     </Box>
   );

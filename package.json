@@ -1,6 +1,6 @@
 {
   "name": "prest-pos-system",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "description": "prest Restaurant Cashier System",
   "main": "src/main/main.js",
   "homepage": "./",
@@ -31,8 +31,11 @@
     "files": [
       "build/**/*",
       "src/main/**/*",
+      "src/backend/**/*",
       "src/database/**/*",
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "!src/database/*.sqlite-journal",
+      "!src/database/*.sqlite"
     ],
     "win": {
       "target": "nsis",

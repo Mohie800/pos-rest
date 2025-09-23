@@ -4,6 +4,26 @@ const isDev = process.env.NODE_ENV === "development" || !app.isPackaged;
 const { PosPrinter } = require("electron-pos-printer");
 const { setupIpcHandlers } = require("./ipcHandlers");
 
+// Start backend server in production
+let backendServer;
+if (!isDev) {
+  const express = require("express");
+  const cors = require("cors");
+  const backendApp = express();
+
+  backendApp.use(cors());
+  backendApp.use(express.json());
+
+  // Import and use backend routes
+  const indexRoutes = require("../backend/routes/index");
+  backendApp.use("/api", indexRoutes);
+
+  // Start server on port 5000
+  backendServer = backendApp.listen(3001, () => {
+    console.log("Backend server started on port 5000 for production");
+  });
+}
+
 let mainWindow;
 
 function createWindow() {
@@ -76,6 +96,11 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => {
+  // Close backend server in production
+  if (backendServer) {
+    backendServer.close();
+  }
+
   if (process.platform !== "darwin") {
     app.quit();
   }
@@ -100,6 +125,7 @@ ipcMain.handle("print:receipt", async (event, receiptData) => {
       margin: "0 0 0 0",
       copies: 1,
       printerName: "", // Use default printer
+      silent: true, // Allow printing without specifying printer name
       timeOutPerLine: 400,
       pageSize: "80mm", // Standard receipt size
     };
@@ -122,12 +148,12 @@ ipcMain.handle("print:receipt", async (event, receiptData) => {
       },
       {
         type: "text",
-        value: `رقم الطلب: ${receiptData.orderNumber}`,
+        value: `${receiptData.orderNumber}`,
         style: { textAlign: "center", fontSize: "14px", marginTop: "10px" },
       },
       {
         type: "text",
-        value: `التاريخ: ${receiptData.date}`,
+        value: `${receiptData.date}`,
         style: { textAlign: "center", fontSize: "12px" },
       },
       {
@@ -137,18 +163,29 @@ ipcMain.handle("print:receipt", async (event, receiptData) => {
       },
     ];
 
-    // Add items
-    receiptData.items.forEach((item) => {
-      data.push({
-        type: "text",
-        value: `${item.name} x ${item.quantity}`,
-        style: { fontSize: "12px" },
-      });
-      data.push({
-        type: "text",
-        value: `${item.total} جنيه`,
-        style: { fontSize: "12px", textAlign: "left", marginBottom: "5px" },
-      });
+    // Add items in table format
+    data.push({
+      type: "table",
+      style: { border: "1px solid #ddd" },
+      tableHeader: ["السعر", "الكمية", "الصنف"],
+      tableBody: receiptData.items.map((item) => [
+        `${item.total}`,
+        item.quantity.toString(),
+        item.name,
+      ]),
+
+      // list of columns to be rendered in the table footer
+      tableFooter: [receiptData.total],
+      // custom style for the table header
+      tableHeaderStyle: {
+        backgroundColor: "#000",
+        color: "white",
+        border: "2px solid #ddd",
+      },
+      // custom style for the table body
+      tableBodyStyle: { border: "0.5px solid #ddd" },
+      // custom style for the table footer
+      tableFooterStyle: { backgroundColor: "#000", color: "white" },
     });
 
     // Add total and footer

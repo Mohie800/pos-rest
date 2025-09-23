@@ -47,11 +47,9 @@ function POS({ user }) {
   }, []);
 
   const fetchSettings = async () => {
-    if (window.electron && window.electron.ipcRenderer) {
+    if (window.electronAPI?.getSettings) {
       try {
-        const result = await window.electron.ipcRenderer.invoke(
-          "db:getSettings"
-        );
+        const result = await window.electronAPI.getSettings();
         if (result.success) {
           setSettings(result.data || {});
         }
@@ -176,6 +174,7 @@ function POS({ user }) {
 
       if (!response.ok) {
         const errorData = await response.json();
+        console.log("Error creating order:", JSON.stringify(errorData));
         throw new Error(errorData.error || "Failed to create order");
       }
 
@@ -198,10 +197,10 @@ function POS({ user }) {
       };
 
       // Print receipt using Electron IPC (if available)
-      if (window.electron && window.electron.ipcRenderer) {
+
+      if (window.electronAPI?.printReceipt) {
         try {
-          const printResult = await window.electron.ipcRenderer.invoke(
-            "print:receipt",
+          const printResult = await window.electronAPI?.printReceipt(
             receiptData
           );
           if (!printResult.success) {
@@ -287,7 +286,10 @@ function POS({ user }) {
             </Tabs>
           </Paper>
 
-          <Paper elevation={2} sx={{ p: 3 }}>
+          <Paper
+            elevation={2}
+            sx={{ p: 3, overflowY: "auto", maxHeight: "65vh" }}
+          >
             <Grid container spacing={2}>
               {filteredItems.map((item) => (
                 <Grid size={{ xs: 6, sm: 4, md: 3 }} key={item.id}>
@@ -302,6 +304,8 @@ function POS({ user }) {
                       height: "100%",
                       display: "flex",
                       flexDirection: "column",
+                      boxShadow: 0,
+                      border: "1px solid #e0e0e0",
                     }}
                     onClick={() => addToCart(item)}
                   >
@@ -371,13 +375,13 @@ function POS({ user }) {
 
         {/* Cart Section */}
         <Grid size={{ xs: 12, md: 4 }} sx={{ position: "relative" }}>
-          <div style={{ position: "relative" }}>
+          <div style={{ position: "" }}>
             <Box
               sx={{
-                position: { xs: "relative", md: "fixed" },
+                // position: { xs: "relative", md: "fixed" },
                 top: { xs: "auto", md: 80 },
                 right: { xs: "auto", md: 24 },
-                width: { xs: "100%", md: "320px" },
+                width: { xs: "100%" },
                 maxHeight: { xs: "auto", md: "calc(100vh - 100px)" },
                 overflow: { xs: "visible", md: "hidden" },
                 zIndex: 10,
@@ -419,7 +423,7 @@ function POS({ user }) {
                 >
                   <List
                     sx={{
-                      maxHeight: { xs: 350, md: "40vh" },
+                      maxHeight: { xs: 350, md: "35vh" },
                       overflow: "auto",
                       flex: "0 0 auto",
                     }}

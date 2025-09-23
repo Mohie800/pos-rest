@@ -340,7 +340,7 @@ function Reports() {
         >
           <Typography variant="h4">التقارير والإحصائيات</Typography>
           <Box>
-            <Button
+            {/* <Button
               variant="outlined"
               startIcon={<Download />}
               onClick={exportToCSV}
@@ -348,7 +348,7 @@ function Reports() {
               sx={{ mr: 2 }}
             >
               تصدير Excel
-            </Button>
+            </Button> */}
             <Button
               variant="contained"
               startIcon={<PictureAsPdf />}
@@ -371,6 +371,7 @@ function Reports() {
                   value={selectedPeriod}
                   label="الفترة الزمنية"
                   onChange={handlePeriodChange}
+                  size="small"
                 >
                   <MenuItem value="daily">
                     <Today sx={{ mr: 1 }} />

@@ -248,6 +248,10 @@ OrderItem.belongsTo(Order, { foreignKey: "orderId" });
 Item.hasMany(OrderItem, { foreignKey: "itemId" });
 OrderItem.belongsTo(Item, { foreignKey: "itemId" });
 
+// Ensure all tables are created/updated in the database
+// Use { alter: false } to avoid migration issues with existing data
+sequelize.sync({ alter: false });
+
 module.exports = {
   sequelize,
   User,

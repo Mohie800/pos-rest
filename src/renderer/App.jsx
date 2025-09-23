@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
+  createBrowserRouter,
+  RouterProvider,
   Navigate,
 } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
@@ -20,6 +19,7 @@ import Orders from "./components/Orders/Orders";
 import Reports from "./components/Reports/Reports";
 import Users from "./components/Users/Users";
 import Settings from "./components/Settings/Settings";
+import Welcome from "./components/Welcome";
 
 function App() {
   const [isActivated, setIsActivated] = useState(null);
@@ -90,6 +90,7 @@ function App() {
   };
 
   if (loading) {
+    console.log("App loading...");
     return (
       <Box
         display="flex"
@@ -103,38 +104,52 @@ function App() {
   }
 
   if (!isActivated) {
+    console.log("App not activated");
     return <ActivationScreen onActivation={handleActivation} />;
   }
 
   if (needsFirstUser) {
+    console.log("Needs first user");
     return <FirstUserCreationScreen onUserCreated={handleFirstUserCreated} />;
   }
 
   if (!user) {
+    console.log("No user logged in");
     return <LoginScreen onLogin={handleLogin} />;
   }
 
-  return (
-    <Router>
-      <MainLayout user={user} onLogout={handleLogout}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/pos" element={<POS user={user} />} />
-          <Route path="/categories" element={<Categories />} />
-          <Route path="/items" element={<Items />} />
-          <Route path="/orders" element={<Orders />} />
-          <Route path="/reports" element={<Reports />} />
-          {user.role === "admin" && (
-            <>
-              <Route path="/users" element={<Users />} />
-              <Route path="/settings" element={<Settings />} />
-            </>
-          )}
-        </Routes>
-      </MainLayout>
-    </Router>
-  );
+  console.log("Rendering MainLayout and flat routes", { user });
+
+  // Define routes as objects for createBrowserRouter
+  const routes = [
+    {
+      path: "/",
+      element: <MainLayout user={user} onLogout={handleLogout} />,
+      children: [
+        { index: true, element: <Navigate to="/dashboard" replace /> },
+        { path: "dashboard", element: <Dashboard /> },
+        { path: "pos", element: <POS user={user} /> },
+        { path: "categories", element: <Categories /> },
+        { path: "items", element: <Items /> },
+        { path: "orders", element: <Orders /> },
+        { path: "reports", element: <Reports /> },
+        ...(user.role === "admin"
+          ? [
+              { path: "users", element: <Users /> },
+              { path: "settings", element: <Settings /> },
+            ]
+          : []),
+        {
+          path: "*",
+          element: <Welcome />,
+        },
+      ],
+    },
+  ];
+
+  const router = createBrowserRouter(routes);
+
+  return <RouterProvider router={router} />;
 }
 
 export default App;

@@ -27,6 +27,7 @@ import {
   Restaurant,
   Refresh,
 } from "@mui/icons-material";
+import { useNavigate } from "react-router-dom";
 
 function Dashboard() {
   const [stats, setStats] = useState({
@@ -35,6 +36,8 @@ function Dashboard() {
     totalItems: 0,
     totalCategories: 0,
   });
+  const navigate = useNavigate();
+
   const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -274,17 +277,11 @@ function Dashboard() {
                         <ListItemText
                           primary={`طلب رقم: ${order.orderNumber}`}
                           secondary={
-                            <Box>
-                              <Typography variant="body2">
-                                المبلغ: {formatCurrency(order.totalAmount)}
-                              </Typography>
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                الوقت: {formatTime(order.createdAt)}
-                              </Typography>
-                            </Box>
+                            <>
+                              <>المبلغ: {formatCurrency(order.totalAmount)}</>
+                              <br />
+                              <>الوقت: {formatTime(order.createdAt)}</>
+                            </>
                           }
                         />
                         <Chip
@@ -321,8 +318,8 @@ function Dashboard() {
                     variant="contained"
                     size="large"
                     startIcon={<ShoppingCart />}
-                    href="/pos"
                     sx={{ mb: 2 }}
+                    onClick={() => navigate("/pos")}
                   >
                     فتح نقطة البيع
                   </Button>
@@ -332,7 +329,7 @@ function Dashboard() {
                     fullWidth
                     variant="outlined"
                     startIcon={<Receipt />}
-                    href="/orders"
+                    onClick={() => navigate("/orders")}
                   >
                     الطلبات
                   </Button>
@@ -342,7 +339,7 @@ function Dashboard() {
                     fullWidth
                     variant="outlined"
                     startIcon={<TrendingUp />}
-                    href="/reports"
+                    onClick={() => navigate("/reports")}
                   >
                     التقارير
                   </Button>
@@ -352,7 +349,7 @@ function Dashboard() {
                     fullWidth
                     variant="outlined"
                     startIcon={<Restaurant />}
-                    href="/items"
+                    onClick={() => navigate("/items")}
                   >
                     الأصناف
                   </Button>
@@ -362,7 +359,7 @@ function Dashboard() {
                     fullWidth
                     variant="outlined"
                     startIcon={<People />}
-                    href="/categories"
+                    onClick={() => navigate("/categories")}
                   >
                     الفئات
                   </Button>

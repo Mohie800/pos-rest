@@ -31,6 +31,7 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  TablePagination,
 } from "@mui/material";
 import {
   Visibility as ViewIcon,
@@ -57,6 +58,9 @@ function Orders() {
     todayOrders: 0,
     todayRevenue: 0,
   });
+  // Pagination state
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(50);
 
   useEffect(() => {
     fetchOrders();
@@ -65,6 +69,7 @@ function Orders() {
 
   useEffect(() => {
     filterOrders();
+    setPage(0); // Reset to first page on filter change
   }, [orders, searchTerm, paymentFilter]);
 
   // Fetch orders from API
@@ -119,6 +124,16 @@ function Orders() {
     }
 
     setFilteredOrders(filtered);
+  };
+
+  // Pagination handlers
+  const handleChangePage = (event, newPage) => {
+    setPage(newPage);
+  };
+
+  const handleChangeRowsPerPage = (event) => {
+    setRowsPerPage(parseInt(event.target.value, 10));
+    setPage(0);
   };
 
   // View order details
@@ -300,7 +315,7 @@ function Orders() {
         </Grid>
       </Paper>
 
-      {/* Orders Table */}
+      {/* Orders Table with Pagination */}
       <Paper sx={{ width: "100%", overflow: "hidden" }}>
         <TableContainer sx={{ maxHeight: 600 }}>
           <Table stickyHeader>
@@ -329,58 +344,76 @@ function Orders() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredOrders.map((order) => (
-                  <TableRow key={order.id} hover>
-                    <TableCell>
-                      <Typography
-                        variant="subtitle2"
-                        sx={{ fontWeight: "bold" }}
-                      >
-                        {order.orderNumber}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{formatDate(order.createdAt)}</TableCell>
-                    <TableCell>{order.User?.fullName || "غير محدد"}</TableCell>
-                    <TableCell>{getTotalItems(order)}</TableCell>
-                    <TableCell>
-                      <Typography
-                        variant="subtitle2"
-                        sx={{ fontWeight: "bold", color: "primary.main" }}
-                      >
-                        {formatPrice(order.totalAmount)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={order.paymentMethod === "cash" ? "كاش" : "بنكك"}
-                        color={
-                          order.paymentMethod === "cash" ? "success" : "primary"
-                        }
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <IconButton
-                        onClick={() => handleViewOrder(order)}
-                        color="primary"
-                        size="small"
-                      >
-                        <ViewIcon />
-                      </IconButton>
-                      <IconButton
-                        onClick={() => handleDeleteOrder(order.id)}
-                        color="error"
-                        size="small"
-                      >
-                        <DeleteIcon />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))
+                filteredOrders
+                  .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+                  .map((order) => (
+                    <TableRow key={order.id} hover>
+                      <TableCell>
+                        <Typography
+                          variant="subtitle2"
+                          sx={{ fontWeight: "bold" }}
+                        >
+                          {order.orderNumber}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>{formatDate(order.createdAt)}</TableCell>
+                      <TableCell>
+                        {order.User?.fullName || "غير محدد"}
+                      </TableCell>
+                      <TableCell>{getTotalItems(order)}</TableCell>
+                      <TableCell>
+                        <Typography
+                          variant="subtitle2"
+                          sx={{ fontWeight: "bold", color: "primary.main" }}
+                        >
+                          {formatPrice(order.totalAmount)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={
+                            order.paymentMethod === "cash" ? "كاش" : "بنكك"
+                          }
+                          color={
+                            order.paymentMethod === "cash"
+                              ? "success"
+                              : "primary"
+                          }
+                          size="small"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <IconButton
+                          onClick={() => handleViewOrder(order)}
+                          color="primary"
+                          size="small"
+                        >
+                          <ViewIcon />
+                        </IconButton>
+                        <IconButton
+                          onClick={() => handleDeleteOrder(order.id)}
+                          color="error"
+                          size="small"
+                        >
+                          <DeleteIcon />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))
               )}
             </TableBody>
           </Table>
         </TableContainer>
+        <TablePagination
+          component="div"
+          count={filteredOrders.length}
+          page={page}
+          onPageChange={handleChangePage}
+          rowsPerPage={rowsPerPage}
+          onRowsPerPageChange={handleChangeRowsPerPage}
+          rowsPerPageOptions={[10, 25, 50, 100]}
+          labelRowsPerPage="عدد الصفوف في الصفحة"
+        />
       </Paper>
 
       {/* Order Details Dialog */}
